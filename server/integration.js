@@ -26,6 +26,7 @@ import {
   DISCIPLINE_ERRORS, USER_DELETE_ERRORS, USER_DELETE_FAILURE_STATUS, USER_DELETE_UNCERTAIN_MESSAGE,
   disciplineOverviewQuery, disciplineUsersQuery, disciplineHistoryQuery,
   disciplineSanctionPayload, disciplineRevokePayload, disciplineReviewPayload, disciplineLiftPayload,
+  disciplineAccessQuery, disciplineAccessBanPayload, disciplineAccessUnbanPayload, disciplineAccessResponse, disciplineAccessWriteResponse, ACCESS_ERRORS,
   disciplineOverviewResponse, disciplineUsersResponse, disciplineHistoryResponse, disciplineWriteResponse,
   userDeletePayload, userDeleteResponse,
 } from './discipline-contract.js';
@@ -171,7 +172,8 @@ async function ownerServiceFailure(body, response) {
       return message ? integrationError(422, message) : null;
     }
     if (body.service === 'discipline') {
-      const message = typeof error?.discipline_error === 'string' && Object.hasOwn(DISCIPLINE_ERRORS, error.discipline_error) ? DISCIPLINE_ERRORS[error.discipline_error] : null;
+      const messages = String(body.payload?.action).startsWith('access_') ? { ...DISCIPLINE_ERRORS, ...ACCESS_ERRORS } : DISCIPLINE_ERRORS;
+      const message = typeof error?.discipline_error === 'string' && Object.hasOwn(messages, error.discipline_error) ? messages[error.discipline_error] : null;
       return message ? integrationError(response.status === 409 ? 409 : 422, message) : null;
     }
     if (body.service === 'tournament_live') {
@@ -969,6 +971,21 @@ export async function writeDiscipline(user, action, id, body) {
     auditDirectDecision(item.source === 'ranked_ban' ? 'ranked_ban' : 'sanction', item.id, `discipline.${action === 'sanction' ? item.kind : action}`, user,
       { subject_id: item.subject_id, subject_name: item.subject_name, ...(action === 'review' ? { decision: payload.decision } : {}) });
   }
+  return result;
+}
+
+export async function getDisciplineAccess(user, id) {
+  requireDiscipline(user);
+  const payload = disciplineAccessQuery(id);
+  return disciplineAccessResponse(await disciplineRequest(user, payload), payload.user_id);
+}
+/** Sign-in ban without closing the account (CTP 462): CTP checks the operator's sanction scopes. */
+export async function writeDisciplineAccess(user, action, id, body) {
+  requireDiscipline(user, true);
+  const payload = action === 'access_ban' ? disciplineAccessBanPayload(id, body) : action === 'access_unban' ? disciplineAccessUnbanPayload(id, body) : null;
+  if (!payload) throw integrationError(400, 'Acción disciplinaria no admitida.');
+  const result = disciplineAccessWriteResponse(await disciplineRequest(user, payload), payload);
+  if (!result.replayed) auditDirectDecision('administration', payload.user_id, `discipline.${action}`, user, { banned_until: result.banned_until });
   return result;
 }
 

@@ -103,3 +103,13 @@
   .sx-history-toggle { min-height: 44px; display: flex; align-items: center; }
   .sx-history-pagination .btn { min-height: 44px; }
 }
+
+/* Sign-in state of the account (CTP 462). */
+.sx-access{display:grid;gap:8px;margin:12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm)}
+.sx-access.is-banned{border-color:var(--danger);background:var(--danger-soft)}
+.sx-access[role="alert"]{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sx-access.is-muted{color:var(--muted);display:flex;align-items:center;gap:8px}
+.sx-access-state{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sx-access-state>span{flex:1 1 220px}
+.sx-access-chain{margin:0;font-size:13px}
+.sx-access-chain ul{margin:4px 0 0;padding-left:18px}

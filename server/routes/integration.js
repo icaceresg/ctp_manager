@@ -7,7 +7,7 @@ import { PRO_VIEW_ACTION } from '../pro-view-contract.js';
 import { GUARD_ACTIONS, guardReadOptions } from '../guard-contract.js';
 import { HttpError } from '../auth.js';
 import { getChallengeWorkspace, getPlayerWorkspace, resolveChallenge } from '../integration.js';
-import { getCaseData,getOfficialIncident,getTicketThread,ticketAction,getDisciplineOverview,getDisciplineUsers,getDisciplineHistory,writeDiscipline } from '../integration.js';
+import { getCaseData,getOfficialIncident,getTicketThread,ticketAction,getDisciplineOverview,getDisciplineUsers,getDisciplineHistory,writeDiscipline,getDisciplineAccess,writeDisciplineAccess } from '../integration.js';
 import { prepareCaseCommand } from '../operations.js';
 import { tournamentArbitrationService, tournamentLiveMatchService, tournamentLiveService, tournamentRegistrationRoster, tournamentScenarioService } from '../integration.js';
 import { getPlayerLiveDirectory } from '../integration.js';
@@ -62,6 +62,8 @@ integrationRouter.get('/operations/discipline/users',requireAuth,allow('arbitraj
 integrationRouter.get('/operations/discipline/users/:id',requireAuth,allow('arbitraje'),async(req,res)=>res.json(await getDisciplineHistory(req.user,req.params.id)));
 integrationRouter.post('/operations/discipline/sanctions',requireAuth,allow('arbitraje'),async(req,res)=>res.json(await writeDiscipline(req.user,'sanction',null,req.body||{})));
 for(const action of ['revoke','review'])integrationRouter.post(`/operations/discipline/sanctions/:id/${action}`,requireAuth,allow('arbitraje'),async(req,res)=>res.json(await writeDiscipline(req.user,action,req.params.id,req.body||{})));
+integrationRouter.get('/operations/discipline/users/:id/access',requireAuth,allow('arbitraje'),async(req,res)=>res.json(await getDisciplineAccess(req.user,req.params.id)));
+for(const [path,action] of [['ban','access_ban'],['unban','access_unban']])integrationRouter.post(`/operations/discipline/users/:id/access/${path}`,requireAuth,allow('arbitraje'),async(req,res)=>res.json(await writeDisciplineAccess(req.user,action,req.params.id,req.body||{})));
 integrationRouter.post('/operations/discipline/bans/:id/lift',requireAuth,allow('arbitraje'),async(req,res)=>res.json(await writeDiscipline(req.user,'lift',req.params.id,req.body||{})));
 integrationRouter.get('/operations/incidents/:id/context', requireAuth, allow('arbitraje'), async (req, res) => res.json(await getIncidentContext(req.user, req.params.id, req.query.cursor)));
 integrationRouter.get('/operations/competition', requireAuth, allow('operaciones', 'arbitraje'), async (req, res) => res.json(await getCompetitionData(req.user, req.query)));

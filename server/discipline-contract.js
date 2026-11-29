@@ -16,6 +16,15 @@ export const DISCIPLINE_ERRORS = Object.freeze({
   discipline_request_conflict: 'Esta solicitud ya se usó para otra acción. Vuelve a intentarlo.',
   discipline_rejected: 'CTP ha rechazado la decisión. Una persona implicada o quien recurrió no puede resolverla; pide a otro árbitro que lo haga.',
 });
+// Sign-in ban (CTP migration 462): same protocol and codes, wording for the account's access.
+export const ACCESS_ERRORS = Object.freeze({
+  discipline_invalid: 'La solicitud de bloqueo de acceso no es válida. Revisa los datos.',
+  discipline_reason: 'Explica el motivo del bloqueo con entre 12 y 500 caracteres.',
+  discipline_period: 'Revisa la fecha: el bloqueo debe terminar en el futuro y en menos de 10 años.',
+  discipline_not_found: 'La cuenta ya no existe o está cerrada en CTP.',
+  discipline_staff: 'Desde Manager no se puede bloquear el acceso de administradores, árbitros ni el tuyo propio.',
+  discipline_not_active: 'Esta cuenta ya no tiene el acceso bloqueado.',
+});
 export const USER_DELETE_ERRORS = Object.freeze({
   user_delete_invalid: 'La solicitud de borrado no es válida.',
   user_delete_not_found: 'La cuenta ya no existe o ya estaba eliminada.',
@@ -52,9 +61,9 @@ const fail = message => { throw new HttpError(400, message); };
 const invalid = () => { throw new HttpError(502, 'CTP ha devuelto datos de sanciones no válidos.'); };
 const uuid = (value, message = DISCIPLINE_ERRORS.discipline_invalid) => { if (typeof value !== 'string' || !UUID.test(value)) fail(message); return value; };
 const only = (body, keys) => { if (!object(body) || Object.keys(body).some(key => !keys.includes(key))) fail(DISCIPLINE_ERRORS.discipline_invalid); return body; };
-function reasonOf(value, max = 2000) {
+function reasonOf(value, max = 2000, message = DISCIPLINE_ERRORS.discipline_reason) {
   const reason = typeof value === 'string' ? value.trim() : '';
-  if (reason.length < 12 || reason.length > max || CONTROL.test(value)) fail(DISCIPLINE_ERRORS.discipline_reason);
+  if (reason.length < 12 || reason.length > max || CONTROL.test(value)) fail(message);
   return reason;
 }
 const version = value => { if (!Number.isSafeInteger(value) || value < 1) fail(DISCIPLINE_ERRORS.discipline_conflict); return value; };
@@ -93,6 +102,19 @@ export function disciplineReviewPayload(id, body) {
   only(body, ['request_id', 'expected_version', 'decision', 'reason']);
   if (!['uphold', 'revoke'].includes(body.decision)) fail(DISCIPLINE_ERRORS.discipline_invalid);
   return { action: 'review', request_id: uuid(body.request_id), sanction_id: uuid(id), expected_version: version(body.expected_version), decision: body.decision, reason: reasonOf(body.reason) };
+}
+export const disciplineAccessQuery = id => ({ action: 'access_status', user_id: uuid(id, 'Selecciona una cuenta válida.') });
+/** Blocks signing in to CTP until a date, without closing the account; the Activision ID stays reserved. */
+export function disciplineAccessBanPayload(id, body, now = Date.now()) {
+  only(body, ['request_id', 'ends_at', 'reason']);
+  const ends = typeof body.ends_at === 'string' && body.ends_at.length <= 40 ? Date.parse(body.ends_at) : NaN;
+  if (!Number.isFinite(ends) || ends <= now + 60_000 || ends > now + MAX_DAYS * 86_400_000) fail(ACCESS_ERRORS.discipline_period);
+  return { action: 'access_ban', request_id: uuid(body.request_id), user_id: uuid(id, 'Selecciona una cuenta válida.'),
+    ends_at: new Date(ends).toISOString(), reason: reasonOf(body.reason, 500, ACCESS_ERRORS.discipline_reason) };
+}
+export function disciplineAccessUnbanPayload(id, body) {
+  only(body, ['request_id', 'reason']);
+  return { action: 'access_unban', request_id: uuid(body.request_id), user_id: uuid(id, 'Selecciona una cuenta válida.'), reason: reasonOf(body.reason, 500, ACCESS_ERRORS.discipline_reason) };
 }
 export function disciplineLiftPayload(id, body) {
   only(body, ['request_id', 'reason']);
@@ -158,6 +180,25 @@ export function disciplineHistoryResponse(value, id) {
     }),
     items: items(value.items),
   };
+}
+const transfer = (value, key) => {
+  if (!object(value) || !['sanction', 'ranked_ban', 'login_ban'].includes(value.source) || typeof value[key] !== 'string' || !UUID.test(value[key])
+    || !nullableUuid(value.sanction_id) || !nullableDate(value.banned_until) || !date(value.created_at)) invalid();
+  return { source: value.source, user_id: value[key], sanction_id: value.sanction_id ?? null, banned_until: value.banned_until ?? null, created_at: value.created_at };
+};
+/** Whether the account may sign in, and what followed it through its Activision ID. */
+export function disciplineAccessResponse(value, id) {
+  if (!object(value) || value.schema_version !== 1 || value.user_id !== id || typeof value.deleted !== 'boolean' || typeof value.staff !== 'boolean'
+    || !nullableDate(value.banned_until) || !Array.isArray(value.inherited) || !Array.isArray(value.passed_on)
+    || value.inherited.length > 100 || value.passed_on.length > 100) invalid();
+  return { user_id: id, deleted: value.deleted, staff: value.staff, banned_until: value.banned_until ?? null,
+    inherited: value.inherited.map(item => transfer(item, 'from_user_id')), passed_on: value.passed_on.map(item => transfer(item, 'to_user_id')) };
+}
+export function disciplineAccessWriteResponse(value, payload) {
+  if (!object(value) || value.schema_version !== 1 || value.request_id !== payload.request_id || value.action !== payload.action
+    || value.user_id !== payload.user_id || !nullableDate(value.banned_until) || !date(value.applied_at)
+    || (payload.action === 'access_ban') !== (typeof value.banned_until === 'string')) invalid();
+  return { user_id: value.user_id, banned_until: value.banned_until ?? null, applied_at: value.applied_at, replayed: value.replayed === true };
 }
 export function disciplineWriteResponse(value) {
   if (!object(value)) invalid();

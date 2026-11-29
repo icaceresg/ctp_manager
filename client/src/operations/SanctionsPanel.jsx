@@ -10,6 +10,13 @@ import { dateTime } from './model.js';
 import { DURATIONS, KIND_LABELS, ROLE_LABELS, SCOPE_ACTIONS, SCOPE_LABELS, WARNING_DAYS, isStaffRole, periodLabel, remainingLabel, sanctionPeriod } from './sanctionsModel.js';
 import './sanctions.css';
 import PlayerSanctionHistory from './PlayerSanctionHistory.jsx';
+import AccountAccess from './AccountAccess.jsx';
+
+const DAY = 86_400_000;
+const ACCESS_DURATIONS = Object.freeze([
+  { id: '7d', title: '1 semana', ms: 7 * DAY }, { id: '30d', title: '1 mes', ms: 30 * DAY }, { id: '90d', title: '3 meses', ms: 90 * DAY },
+  { id: '365d', title: '1 año', ms: 365 * DAY }, { id: '1825d', title: '5 años', ms: 1825 * DAY },
+]);
 
 const TABS = [
   { id: 'activas', title: 'Sancionados ahora' },
@@ -184,6 +191,7 @@ function UserHistory({ id, onClose, writable, setDialog, now }) {
             <button className="btn" disabled={!writable || staff} onClick={() => setDialog({ type: 'warning', user, after: history.reload })}><Megaphone size={15} /> Amonestar</button>
           </div>}
         </header>
+        <AccountAccess userId={id} user={user} now={now} writable={writable} blocked={staff || user.closed} setDialog={setDialog} />
         {user.closed && <p className="op-notice">Esta cuenta está cerrada. Se conserva su historial.</p>}
         {staff && <p className="op-notice">Es una cuenta de staff. Su disciplina no se gestiona desde Manager.</p>}
         {history.data.items.length ? <ol className="sx-timeline">{history.data.items.map(item => <HistoryItem key={item.id} item={item} now={now} writable={writable} setDialog={dialog => setDialog({ ...dialog, after: history.reload })} />)}</ol>
@@ -213,6 +221,7 @@ export function ActionDialog({ dialog, onClose, onDone, now: observedNow }) {
   const requestId = useRef(crypto.randomUUID());
   const [duration, setDuration] = useState('1d');
   const [scopes, setScopes] = useState(['ranked']);
+  const [accessDuration, setAccessDuration] = useState('30d');
   const finish = (message, result) => { toast(result?.replayed ? 'CTP ya había aplicado esta decisión.' : message); dialog.after?.(); onDone(); };
   const send = (path, body) => api.post(`/operations/discipline${path}`, { request_id: requestId.current, ...body });
   const { type, item, user } = dialog;
@@ -251,6 +260,24 @@ export function ActionDialog({ dialog, onClose, onDone, now: observedNow }) {
     <SummaryLine item={item} />{history}{item.appeal_reason && <blockquote className="op-quote"><small>Recurso del jugador</small><br />{item.appeal_reason}</blockquote>}
     <Field label="Decisión"><select name="decision"><option value="uphold">Mantener la sanción</option><option value="revoke">Estimar el recurso y revocarla</option></select></Field>
     <Field label="Explicación para el jugador"><textarea name="reason" rows={4} required minLength={12} maxLength={2000} /></Field>
+  </FormDialog>;
+  if (type === 'access_ban') return <FormDialog title={`Bloquear el acceso de ${user.username}`} submitLabel="Bloquear acceso" onClose={onClose}
+    help="No podrá iniciar sesión en CTP ni borrar su cuenta hasta la fecha indicada. Su Activision ID queda reservado: si vuelve con otra cuenta y el mismo ID, el bloqueo le sigue."
+    submit={async body => {
+      let ends;
+      if (accessDuration === 'custom') { const until = Date.parse(body.until); if (!Number.isFinite(until)) throw new Error('Indica hasta cuándo dura el bloqueo.'); ends = new Date(until).toISOString(); }
+      else ends = isoAfter(ACCESS_DURATIONS.find(option => option.id === accessDuration).ms);
+      finish('Acceso a CTP bloqueado.', await send(`/users/${encodeURIComponent(user.id)}/access/ban`, { ends_at: ends, reason: body.reason }));
+    }}>
+    {history}
+    <Field label="Duración"><select value={accessDuration} onChange={event => setAccessDuration(event.target.value)}>{ACCESS_DURATIONS.map(option => <option key={option.id} value={option.id}>{option.title}</option>)}<option value="custom">Hasta una fecha</option></select></Field>
+    {accessDuration === 'custom' && <Field label="Hasta"><input name="until" type="datetime-local" required min={toLocalInput(Date.now() + 120000)} defaultValue={toLocalInput(Date.now() + 30 * DAY)} /></Field>}
+    <Field label="Motivo (interno)" hint="Entre 12 y 500 caracteres. Queda en el registro de CTP y de Manager; el jugador no lo ve."><textarea name="reason" rows={4} required minLength={12} maxLength={500} /></Field>
+  </FormDialog>;
+  if (type === 'access_unban') return <FormDialog title={`Restaurar el acceso de ${user.username}`} submitLabel="Restaurar acceso" onClose={onClose}
+    help="Podrá volver a iniciar sesión en CTP al momento. Sus sanciones de competición siguen como estén."
+    submit={async body => finish('Acceso a CTP restaurado.', await send(`/users/${encodeURIComponent(user.id)}/access/unban`, { reason: body.reason }))}>
+    <Field label="Motivo (interno)"><textarea name="reason" rows={3} required minLength={12} maxLength={500} /></Field>
   </FormDialog>;
   if (type === 'lift') return <FormDialog title="Levantar bloqueo de Ranked" submitLabel="Levantar ahora" onClose={onClose} help="El jugador podrá volver a buscar partida en Ranked inmediatamente."
     submit={async body => finish('Bloqueo de Ranked levantado.', await send(`/bans/${encodeURIComponent(item.id)}/lift`, { reason: body.reason }))}>

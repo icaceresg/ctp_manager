@@ -29,6 +29,7 @@ import RankedMonitorPage from './pages/RankedMonitorPage.jsx';
 import RankedLobbyPage from './pages/RankedLobbyPage.jsx';
 import TournamentLiveMatchPage from './operations/TournamentLiveMatchPage.jsx';
 import RankedStatisticsPage from './pages/RankedStatisticsPage.jsx';
+import RankedReportsPage from './pages/RankedReportsPage.jsx';
 import ChallengeWorkspacePage from './pages/ChallengeWorkspacePage.jsx';
 import { RankedSeasonsPage } from './operations/RankedSeasonPanel.jsx';
 import PlayerWorkspacePage from './pages/PlayerWorkspacePage.jsx';
@@ -142,6 +143,7 @@ function App() {
           <Route path="jugadores/:userId" element={canManageRanked(me)?<PlayerWorkspacePage/>:<Navigate to={home} replace/>}/>
           <Route path="ranked/monitor" element={canManageRanked(me) ? <RankedMonitorPage /> : <Navigate to={home} replace />} />
           <Route path="ranked/estadisticas" element={canManageRanked(me) ? <RankedStatisticsPage /> : <Navigate to={home} replace />} />
+          <Route path="ranked/reportes" element={canManageRanked(me) ? <RankedReportsPage /> : <Navigate to={home} replace />} />
           <Route path="ranked/temporadas" element={me.is_admin ? <RankedSeasonsPage /> : <Navigate to={home} replace />} />
           <Route path="ranked/partidas/:lobbyId" element={canManageRanked(me) ? <RankedLobbyPage /> : <Navigate to={home} replace />} />
           <Route path="retos/:view?" element={guard('arbitraje', <ChallengeWorkspacePage />)} />

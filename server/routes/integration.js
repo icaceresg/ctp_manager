@@ -6,7 +6,7 @@ import { getCommand, prepareGuardCommand, prepareRankedCommand, prepareManualClu
 import { PRO_VIEW_ACTION } from '../pro-view-contract.js';
 import { GUARD_ACTIONS, guardReadOptions } from '../guard-contract.js';
 import { HttpError } from '../auth.js';
-import { getChallengeWorkspace, getPlayerWorkspace, resolveChallenge } from '../integration.js';
+import { getChallengeWorkspace, getPlayerWorkspace, getRankedReports, resolveChallenge } from '../integration.js';
 import { getCaseData,getOfficialIncident,getTicketThread,ticketAction,getDisciplineOverview,getDisciplineUsers,getDisciplineHistory,writeDiscipline,getDisciplineAccess,writeDisciplineAccess } from '../integration.js';
 import { prepareCaseCommand } from '../operations.js';
 import { tournamentArbitrationService, tournamentLiveMatchService, tournamentLiveService, tournamentRegistrationRoster, tournamentScenarioService } from '../integration.js';
@@ -119,6 +119,18 @@ const playerQuery=(query,keys)=>{
 };
 integrationRouter.get('/players',requireAuth,requireRanked,async(req,res)=>{
  res.json(await getPlayerWorkspace(req.user,{...playerQuery(req.query,['query','offset','limit']),operation:'search'}));
+});
+// Ranked report history (CTP 463): the whole history and one account's reports.
+const reportQuery=(query,keys)=>{
+ const {days,...rest}=query,out=playerQuery(rest,keys.filter(key=>key!=='days'));
+ if(days!==undefined){if(!keys.includes('days')||typeof days!=='string'||!/^[1-9][0-9]{0,2}$/.test(days))throw new HttpError(400,'El periodo no es válido.');out.days=Number(days);}
+ return out;
+};
+integrationRouter.get('/operations/ranked/reports',requireAuth,requireRanked,async(req,res)=>{
+ res.json(await getRankedReports(req.user,{...reportQuery(req.query,['reason','days','user_id','offset','limit']),operation:'list'}));
+});
+integrationRouter.get('/players/:userId/reports',requireAuth,requireRanked,async(req,res)=>{
+ res.json(await getRankedReports(req.user,{...reportQuery(req.query,['received_offset','made_offset','limit']),operation:'player',user_id:req.params.userId}));
 });
 integrationRouter.get('/players/:userId',requireAuth,requireRanked,async(req,res)=>{
  res.json(await getPlayerWorkspace(req.user,{...playerQuery(req.query,['limit','results_offset','tickets_offset','sanctions_offset']),operation:'detail',user_id:req.params.userId}));

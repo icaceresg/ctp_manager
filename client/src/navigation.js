@@ -27,7 +27,8 @@ export function managerNavigation(can, isAdmin, staffManager = false, rankedStaf
     // Ranked opens Competición, ahead of Tickets and the tournament tools.
     const competition = items.findIndex(item => item.group === 'Competición');
     items.splice(competition < 0 ? items.length : competition, 0, { id: 'ranked-monitor', to: '/ranked/monitor', title: 'Ranked', group: 'Competición', keywords: 'ranked 8s colas simultáneas jugadores grupos esperas partidas mapas métricas monitorización disputas revisión' },
-      { id: 'ranked-stats', to: '/ranked/estadisticas', title: 'Estadísticas Ranked', group: 'Competición', keywords: 'estadísticas métricas informe marcas patrocinadores sponsors audiencia alcance horas de juego partidas jugadores únicos interacciones edad plataforma dossier comercial' });
+      { id: 'ranked-stats', to: '/ranked/estadisticas', title: 'Estadísticas Ranked', group: 'Competición', keywords: 'estadísticas métricas informe marcas patrocinadores sponsors audiencia alcance horas de juego partidas jugadores únicos interacciones edad plataforma dossier comercial' },
+      { id: 'ranked-reports', to: '/ranked/reportes', title: translate('manager.reports.title'), group: 'Competición', keywords: translate('manager.reports.navigationKeywords') });
     items.push({ id: 'jugadores', to: '/jugadores', title: 'Jugadores', group: 'Trabajo diario', keywords: 'buscar nickname activision cuenta historial perfil tickets sanciones división xp' });
   }
   if (isAdmin || can('arbitraje')) {
@@ -80,7 +81,7 @@ export function managerUserId(value) {
 export function operationReturnPath(value, fallback = '/operaciones/incidencias') {
   if (typeof value !== 'string' || value.length > 1600 || /[\\\u0000-\u001f\u007f]/.test(value)) return fallback;
   const path = value.split(/[?#]/)[0];
-  return path === '/operaciones/incidencias' || path === '/operaciones/jornada' || path === '/ranked/monitor' || path === '/jugadores'
+  return path === '/operaciones/incidencias' || path === '/operaciones/jornada' || path === '/ranked/monitor' || path === '/ranked/reportes' || path === '/jugadores'
     || new RegExp(`^/jugadores/${UUID.source.slice(1,-1)}$`, 'i').test(path)
     || new RegExp(`^/ranked/partidas/${UUID.source.slice(1, -1)}$`, 'i').test(path) ? value : fallback;
 }

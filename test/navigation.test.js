@@ -61,11 +61,13 @@ test('private metrics are discoverable once for administrators on PRE and PROD o
 
 test('Ranked supervision adds Ranked and player workspaces without granting admin tools', () => {
   const items = managerNavigation(() => false, false, false, true);
-  assert.deepEqual(items.map(item => item.id), ['ranked-monitor','ranked-stats','jugadores']);
+  assert.deepEqual(items.map(item => item.id), ['ranked-monitor','ranked-stats','ranked-reports','jugadores']);
   assert.equal(items[0].to, '/ranked/monitor');
   assert.equal(items[1].to, '/ranked/estadisticas');
   assert.equal(items[1].title, 'Estadísticas Ranked');
-  assert.equal(items[2].to, '/jugadores');
+  assert.equal(items[2].to, '/ranked/reportes');
+  assert.equal(items[2].title, 'Reportes Ranked');
+  assert.equal(items[3].to, '/jugadores');
   assert.deepEqual(navigationSearch(items, 'marcas audiencia').map(item => item.id), ['ranked-stats']);
   assert.equal(items.some(item => ['publicacion','administracion','usuarios','crm','integracion','metrics'].includes(item.id)),false);
 });
@@ -76,8 +78,8 @@ test('Inicio and Jugadores stay on top and every other allowed tool sits once in
   assert.deepEqual(split.primary.map(item=>item.id),['jornada','jugadores']);
   assert.equal(split.primary[0].title,'Inicio');
   const competition=split.groups.find(group=>group.title==='Competición');
-  assert.deepEqual(competition.items.map(item=>item.id),['ranked-monitor','ranked-stats','challenges','incidencias','torneos','arbitraje','sanciones','historico']);
-  assert.deepEqual(competition.items.slice(0,4).map(item=>item.title),['Ranked','Estadísticas Ranked','Retos','Tickets']);
+  assert.deepEqual(competition.items.map(item=>item.id),['ranked-monitor','ranked-stats','ranked-reports','challenges','incidencias','torneos','arbitraje','sanciones','historico']);
+  assert.deepEqual(competition.items.slice(0,5).map(item=>item.title),['Ranked','Estadísticas Ranked','Reportes Ranked','Retos','Tickets']);
   assert.equal(competition.daily,true,'Competición starts open because it holds Ranked and Tickets');
   assert.deepEqual(split.groups.filter(group=>group.daily).map(group=>group.title),['Competición']);
   const grouped=split.groups.flatMap(group=>group.items);

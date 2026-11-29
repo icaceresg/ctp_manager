@@ -1,6 +1,6 @@
 export const PLAYER_PAGE_SIZE=20;
 export const playerOffset=value=>/^\d{1,6}$/.test(value||'')&&Number(value)<=999999?Number(value):0;
-export const playerTab=value=>['summary','results','tickets','sanctions'].includes(value)?value:'summary';
+export const playerTab=value=>['summary','results','tickets','sanctions','reports'].includes(value)?value:'summary';
 export const participationLabel=state=>({idle:'Sin cola ni partida',queued:'En cola',presence_expired:'Presencia de cola caducada',in_lobby:'En partida'})[state]||'Sin lectura';
 export function playerWaitSeconds(participation,observedAt){
  if(participation?.state!=='queued'||!participation.joined_at)return null;

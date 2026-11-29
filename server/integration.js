@@ -32,9 +32,11 @@ import {
 } from './discipline-contract.js';
 import { collectRegisteredPlayers } from './ruleta-contract.js';
 import {createPlayerWorkspaceReader} from './player-workspace-client.js';
+import {createRankedReportsReader} from './ranked-reports-client.js';
 import { createChallengeWorkspaceReader } from './challenge-workspace-contract.js';
 import { challengeResolutionRequest, challengeResolutionResponse } from './challenge-resolution-contract.js';
 import {PLAYER_WORKSPACE_ERRORS} from './player-workspace-contract.js';
+import {RANKED_REPORTS_ERRORS} from './ranked-reports-contract.js';
 import {createStaffAlertsClient} from './staff-alerts-client.js';
 import {createRankedEventClient} from './ranked-event-client.js';
 import {createWebPublicationClient} from './web-publication-client.js';
@@ -228,7 +230,8 @@ export function createOperationsTransport(config, fetchImpl = fetch) {
         body: serialized,
       });
       if (!response.ok) {
-        if (body.action === 'player_workspace' && [400, 404].includes(response.status)
+        const readerErrors = body.action === 'player_workspace' ? PLAYER_WORKSPACE_ERRORS : body.action === 'ranked_reports' ? RANKED_REPORTS_ERRORS : null;
+        if (readerErrors && [400, 404].includes(response.status)
           && /^application\/json\b/i.test(response.headers.get('content-type') || '')) {
           // Only exact reader codes with their matching status retain query
           // semantics. Unknown bodies keep the existing generic fallback.
@@ -244,13 +247,13 @@ export function createOperationsTransport(config, fetchImpl = fetch) {
                 chunks.push(Buffer.from(part.value));
               }
               const failure = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-              const expected = response.status === 404 ? 'player_workspace_not_found' : 'player_workspace_invalid';
+              const expected = `${body.action}_${response.status === 404 ? 'not_found' : 'invalid'}`;
               if (failure?.ok === false && failure.code === expected) code = expected;
             } catch { /* SQL messages and malformed bodies are never relayed. */ }
             finally { await reader.cancel().catch(() => {}); }
           }
           if (code) {
-            const error = integrationError(response.status, PLAYER_WORKSPACE_ERRORS[code]);
+            const error = integrationError(response.status, readerErrors[code]);
             error.remoteRejected = true;
             throw error;
           }
@@ -1037,6 +1040,8 @@ export function startOperationsSync({ interval = setInterval } = {}) {
 
 // Read-only player context shares the authenticated caller and the HMAC bridge.
 export const getPlayerWorkspace=createPlayerWorkspaceReader({request,actorFor:user=>getOperatorIdentity(user.id)});
+/** Ranked report history and per-account reports (CTP 463), read-only. */
+export const getRankedReports=createRankedReportsReader({request,actorFor:user=>getOperatorIdentity(user.id)});
 export const getChallengeWorkspace = createChallengeWorkspaceReader({ request, actorFor: user => getOperatorIdentity(user.id) });
 
 /**

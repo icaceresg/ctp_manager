@@ -1,0 +1,24 @@
+/* Ranked report history (CTP 463): page and player ficha tab. */
+.rr-filters { display: flex; flex-direction: row; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: flex-start; }
+.rr-filter { display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
+.rr-filter span { color: var(--muted); font-size: 12px; font-weight: 600; }
+.rr-player-filter { margin: 14px 0 0; color: var(--muted); }
+.rr-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 16px; align-items: start; }
+@media (min-width: 1500px) { .rr-grid:not(.is-single) { grid-template-columns: minmax(340px, 1fr) minmax(0, 2.6fr); } }
+.rr-top h2, .rr-history h2, .rr-linked h2 { margin-bottom: 4px; }
+.rr-top .muted, .rr-history > .muted { margin-bottom: 12px; }
+.rr-account { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rr-closed { border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-size: 11px; padding: 1px 8px; white-space: nowrap; }
+.rr-reason, .rr-date, .rr-match { white-space: nowrap; }
+.rr-details { max-width: 420px; }
+.rr-details p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.rr-count { font-weight: 700; }
+.rr-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; }
+.rr-player { display: grid; gap: 16px; }
+.rr-player .op-metrics { margin: 14px 0; }
+.rr-reasons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.rr-chip { border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+.rr-linked-accounts { display: grid; gap: 8px; list-style: none; margin: 12px 0; padding: 0; }
+.rr-linked-accounts li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.rr-linked-accounts strong { margin-left: auto; }
+@media (max-width: 900px) { .rr-filter { min-width: 0; flex: 1 1 160px; } }

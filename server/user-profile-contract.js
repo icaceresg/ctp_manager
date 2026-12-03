@@ -1,4 +1,5 @@
 import { HttpError } from './auth.js';
+import { readImageInfo } from '../shared/image-format.js';
 
 export const USER_PROFILE_FIELDS = Object.freeze(['username','email','gamertag','activision_id','platform','discord','twitter','bio','birthdate']);
 export const USER_PLATFORMS = Object.freeze(['PC','PlayStation','Xbox','Switch','Movil','Otra']);
@@ -67,6 +68,63 @@ export function userProfileResponse(value, id) {
   const out = {};
   for (const key of ['id','username','email','gamertag','activision_id','platform','discord','twitter','bio','birthdate','role','avatar','created_at','manager_version']) out[key] = value[key] ?? null;
   out.email_confirmed = value.email_confirmed === true;
+  if (value.changed) out.changed = value.changed;
+  return out;
+}
+
+// Profile photo: the browser prepares a static WebP with the web's own limits
+// (fitted in 1200 x 1600, at most 2 MiB); CTP checks the same bytes again.
+export const USER_AVATAR_LIMITS = Object.freeze({ maxBytes: 2 * 1024 * 1024, maxWidth: 1200, maxHeight: 1600 });
+const AVATAR_BASE64_LIMIT = 4 * Math.ceil(USER_AVATAR_LIMITS.maxBytes / 3);
+// Fixed CTP machine codes of the photo flow, as translation keys of the account sheet.
+export const USER_AVATAR_ERRORS = Object.freeze({
+  user_profile_invalid: 'manager.userAvatar.error.invalid',
+  user_profile_not_found: 'manager.userAvatar.error.notFound',
+  user_profile_conflict: 'manager.userAvatar.error.conflict',
+  user_profile_account_closed: 'manager.userAvatar.error.closed',
+  user_profile_avatar_invalid: 'manager.userAvatar.error.image',
+  user_profile_avatar_missing: 'manager.userAvatar.error.image',
+});
+const avatarFail = (key, status = 400) => { throw new HttpError(status, key); };
+
+/** A versioned request for one account; request_id names the stored object, so a retry stores nothing twice. */
+function avatarRequest(id, body, keys) {
+  if (typeof id !== 'string' || !UUID.test(id)) avatarFail('manager.userAvatar.error.invalid');
+  if (!object(body) || Object.keys(body).length !== keys.length || keys.some(key => !Object.hasOwn(body, key))
+    || !Number.isSafeInteger(body.expected_version) || body.expected_version < 1
+    || typeof body.request_id !== 'string' || !UUID.test(body.request_id)) avatarFail('manager.userAvatar.error.reopen');
+  return { user_id: id.toLowerCase(), expected_version: body.expected_version, request_id: body.request_id.toLowerCase() };
+}
+
+/** Upload or replace: only a canonical base64 static WebP within the limits crosses the bridge. */
+export function userAvatarPayload(id, body = {}) {
+  const request = avatarRequest(id, body, ['expected_version','request_id','content_type','base64']);
+  const { base64 } = body;
+  if (body.content_type !== 'image/webp' || typeof base64 !== 'string' || base64.length < 16 || base64.length > AVATAR_BASE64_LIMIT
+    || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) avatarFail('manager.userAvatar.error.image');
+  const bytes = Buffer.from(base64, 'base64');
+  let info = null;
+  try { if (bytes.toString('base64') === base64) info = readImageInfo(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), 'image/webp'); }
+  catch { info = null; }
+  if (!info || bytes.length > USER_AVATAR_LIMITS.maxBytes || info.mime !== 'image/webp' || info.animated || !info.width || !info.height
+    || info.width > USER_AVATAR_LIMITS.maxWidth || info.height > USER_AVATAR_LIMITS.maxHeight) avatarFail('manager.userAvatar.error.image');
+  return { action: 'avatar_set', ...request, content_type: 'image/webp', base64 };
+}
+
+/** Remove: the account goes back to the default avatar. */
+export function userAvatarRemovePayload(id, body = {}) {
+  return { action: 'avatar_remove', ...avatarRequest(id, body, ['expected_version','request_id']) };
+}
+
+/** The account as CTP returns it after the change; only "avatar" can have changed. */
+export function userAvatarResponse(value, id) {
+  if (!object(value) || typeof value.avatar !== 'string' || !value.avatar || value.avatar.length > 1024
+    || value.changed !== undefined && !(Array.isArray(value.changed) && value.changed.every(field => field === 'avatar'))
+    || value.storage_cleaned !== undefined && typeof value.storage_cleaned !== 'boolean') avatarFail('manager.userAvatar.error.response', 502);
+  const profile = { ...value };
+  delete profile.changed; delete profile.storage_cleaned;
+  let out;
+  try { out = userProfileResponse(profile, id); } catch { avatarFail('manager.userAvatar.error.response', 502); }
   if (value.changed) out.changed = value.changed;
   return out;
 }

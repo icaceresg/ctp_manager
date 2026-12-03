@@ -6,6 +6,9 @@ export const WEB_IMAGE_SPECS = Object.freeze({
   logo: { width: 512, height: 512, fit: 'contain', kind: 'logo' },
   cover: { width: 1600, height: 600, fit: 'cover' },
   map: { width: 1600, height: 1200, fit: 'contain' },
+  // A CTP profile photo, as the web prepares it: up to 8 MB of source, fitted in
+  // 1200 x 1600 and the first frame of an animation.
+  avatar: { width: 1200, height: 1600, fit: 'contain', maxSourceBytes: 8 * 1024 * 1024, sourceSizeKey: 'manager.userAvatar.sourceSize', firstFrame: true },
 });
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_SOURCE_BYTES = 12 * 1024 * 1024;
@@ -37,7 +40,7 @@ async function resultFor(blob, width, height) {
 
 /** Browser-only conversion; uploads contain the actual encoded MIME and bytes. */
 export async function prepareWebImage(file, spec = WEB_IMAGE_SPECS.map, dependencies = {}) {
-  if (!file?.size || file.size > MAX_SOURCE_BYTES) throw new Error(translate('manager.images.sourceSize'));
+  if (!file?.size || file.size > (spec.maxSourceBytes || MAX_SOURCE_BYTES)) throw new Error(translate(spec.sourceSizeKey || 'manager.images.sourceSize'));
   let info, original;
   try { original = new Uint8Array(await file.arrayBuffer()); info = sourceInfo(original, file.type); }
   catch (error) {
@@ -45,7 +48,7 @@ export async function prepareWebImage(file, spec = WEB_IMAGE_SPECS.map, dependen
     invalid();
   }
   if (spec.kind === 'logo' && info.mime !== 'image/png') throw new Error(translate('manager.images.logoPng'));
-  if (info.animated && info.mime !== 'image/gif') throw new Error(translate('manager.images.static'));
+  if (info.animated && info.mime !== 'image/gif' && !spec.firstFrame) throw new Error(translate('manager.images.static'));
   const decode = dependencies.decode || ((source) => createImageBitmap(source, { imageOrientation: 'from-image' }));
   const makeCanvas = dependencies.makeCanvas || (() => document.createElement('canvas'));
   let bitmap;
@@ -57,7 +60,7 @@ export async function prepareWebImage(file, spec = WEB_IMAGE_SPECS.map, dependen
       : Math.min(1, spec.width / bitmap.width, spec.height / bitmap.height);
     const width = Math.max(1, Math.round(spec.fit === 'cover' ? spec.width * factor : bitmap.width * factor));
     const height = Math.max(1, Math.round(spec.fit === 'cover' ? spec.height * factor : bitmap.height * factor));
-    if (info.mime === 'image/webp' && info.orientation === 1 && width === bitmap.width && height === bitmap.height) {
+    if (info.mime === 'image/webp' && !info.animated && info.orientation === 1 && width === bitmap.width && height === bitmap.height) {
       const clean = new Blob([cleanImageMetadata(original, info)], { type: info.mime });
       if (clean.size <= MAX_BYTES) return await resultFor(clean, width, height);
     }

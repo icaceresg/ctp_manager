@@ -17,7 +17,7 @@ import { PRO_VIEW_ACTION, proViewSettings, proViewState } from './pro-view-contr
 import { canAccess, canManageStaff, canManageRanked } from '../shared/access.js';
 import { staffDirectoryQuery, staffAccessPayload, staffDirectoryResponse, staffAccessResponse } from './staff-access-contract.js';
 import { CRM_ERRORS, crmIsRead } from './crm-contract.js';
-import { USER_PROFILE_ERRORS, userProfileId, userProfilePayload, userProfileResponse } from './user-profile-contract.js';
+import { USER_AVATAR_ERRORS, USER_PROFILE_ERRORS, userAvatarPayload, userAvatarRemovePayload, userAvatarResponse, userProfileId, userProfilePayload, userProfileResponse } from './user-profile-contract.js';
 import { CLUB_PROFILE_ERRORS, clubProfilePayload, clubProfileResponse } from './club-profile-contract.js';
 import { teamRosterPayload, teamRosterProblem, teamRosterQuery, teamRosterRead, teamRosterResponse } from './team-roster-contract.js';
 import { tournamentArbitrationRead, tournamentArbitrationResponse, tournamentLiveMatchPayload, tournamentLiveMatchRead, tournamentLiveMatchResponse, tournamentLivePayload, tournamentLiveProblem, tournamentLiveQuery, tournamentLiveRead, tournamentLiveResponse, tournamentRegistrationRosterRead } from './tournament-live-contract.js';
@@ -164,6 +164,10 @@ async function ownerServiceFailure(body, response) {
     if (body.service === 'clubs') {
       const message = typeof error?.profile_error === 'string' && Object.hasOwn(CLUB_PROFILE_ERRORS, error.profile_error) ? CLUB_PROFILE_ERRORS[error.profile_error] : null;
       return message ? integrationError(response.status === 409 || error.profile_error === 'club_profile_conflict' ? 409 : 422, message) : null;
+    }
+    if (body.service === 'users' && ['avatar_set','avatar_remove'].includes(body.payload?.action)) {
+      const key = typeof error?.profile_error === 'string' && Object.hasOwn(USER_AVATAR_ERRORS, error.profile_error) ? USER_AVATAR_ERRORS[error.profile_error] : null;
+      return key ? integrationError(error.profile_error === 'user_profile_conflict' ? 409 : 422, key) : null;
     }
     if (body.service === 'users' && typeof error?.delete_error === 'string') {
       if (!Object.hasOwn(USER_DELETE_ERRORS, error.delete_error)) return null;
@@ -871,6 +875,24 @@ export async function updateCtpUserProfile(user, id, body) {
   const payload = userProfilePayload(id, body);
   return userProfileResponse(await request({ action: 'admin_service', actor_id: getOperatorIdentity(user.id), service: 'users', payload }), payload.user_id);
 }
+
+/**
+ * Administrators upload, replace or remove a CTP account's profile photo from
+ * its sheet. CTP authorizes the operator again, stores the WebP in the player's
+ * own folder, versions the account and audits the change; the Manager keeps its
+ * own receipt of who did it.
+ */
+async function changeCtpUserAvatar(user, build) {
+  if (!user?.is_admin || (user.auth_mode === 'ctp' && user.ctp_role !== 'admin')) throw integrationError(403, 'manager.userAvatar.error.forbidden');
+  if (!config.writes) throw integrationError(403, 'manager.userAvatar.error.writesDisabled');
+  const payload = build();
+  const result = userAvatarResponse(await request({ action: 'admin_service', actor_id: getOperatorIdentity(user.id), service: 'users', payload }), payload.user_id);
+  if (result.changed?.length) auditDirectDecision('administration', payload.user_id, 'admin.user.avatar', user,
+    { operation: payload.action === 'avatar_set' ? 'replace' : 'remove', request_id: payload.request_id });
+  return result;
+}
+export const setCtpUserAvatar = (user, id, body) => changeCtpUserAvatar(user, () => userAvatarPayload(id, body));
+export const removeCtpUserAvatar = (user, id, body) => changeCtpUserAvatar(user, () => userAvatarRemovePayload(id, body));
 
 /**
  * Sanciones: referees and admins list who is sanctioned, search every CTP

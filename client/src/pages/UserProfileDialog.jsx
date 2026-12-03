@@ -4,12 +4,13 @@ import { Spinner } from '../components/ui.jsx';
 import { Field, FormDialog } from '../operations/ui.jsx';
 import { dateTime } from '../operations/model.js';
 import { profileChanges } from './userProfileModel.js';
+import UserAvatarSection from './UserAvatarSection.jsx';
 
 const ROLE={admin:'Administrador',referee:'Árbitro',player:'Jugador'};
 const PLATFORMS=[['PC','PC'],['PlayStation','PlayStation'],['Xbox','Xbox'],['Switch','Switch'],['Movil','Móvil'],['Otra','Otra']];
 /** Direct, versioned correction of a CTP account; CTP validates and audits each change. */
-export default function UserProfileDialog({id,onClose,onSaved}){
-  const {data:profile,loading,error,reload}=useData(()=>api.get(`/administration/users/${id}`),[id]);
+export default function UserProfileDialog({id,onClose,onSaved,onAvatarChanged}){
+  const {data:profile,loading,error,reload,setData}=useData(()=>api.get(`/administration/users/${id}`),[id]);
   if(!profile)return <FormDialog title="Editar datos de la cuenta" onClose={onClose} submitLabel="Guardar cambios" submit={()=>{throw new Error(error?'Vuelve a cargar la cuenta.':'Espera a que se cargue la cuenta.');}}>
     {loading?<p role="status"><Spinner/> Cargando cuenta…</p>:<p className="op-error" role="alert">{error?.message||'No se ha podido cargar la cuenta.'}<button className="btn" type="button" onClick={reload}>Reintentar</button></p>}
   </FormDialog>;
@@ -21,6 +22,7 @@ export default function UserProfileDialog({id,onClose,onSaved}){
     onSaved();
   }}>
     <p><strong>{profile.username}</strong> · {ROLE[profile.role]||profile.role} · alta {dateTime(profile.created_at)}</p>
+    <UserAvatarSection profile={profile} onConflict={reload} onChanged={next=>{setData(next);onAvatarChanged?.();}}/>
     <div className="op-form-grid">
       <Field label="Nombre de usuario" hint="Entre 3 y 20 caracteres. También sirve para iniciar sesión."><input name="username" required minLength={3} maxLength={20} defaultValue={profile.username}/></Field>
       <Field label="Correo de acceso" hint={profile.email_confirmed?'Correo verificado.':'Correo sin verificar.'}><input name="email" type="email" required maxLength={254} defaultValue={profile.email||''}/></Field>

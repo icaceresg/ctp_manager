@@ -101,7 +101,7 @@ export default function AdministrationPage(){
     </>:!error&&<Empty title="Sin datos disponibles">Actualiza para volver a consultar CTP.</Empty>}
     {dialog&&<AdministrationDialog key={`${dialog.type}:${dialog.row?.id||'new'}`} action={dialog} data={data} onClose={()=>setDialog(null)} prepare={prepare}/>}
     {removing&&<DeleteUserDialog key={removing.id} user={removing} onClose={()=>setRemoving(null)} onDeleted={result=>{toast(result.mode==='deleted'?`Cuenta de ${removing.username} eliminada por completo.`:`Cuenta de ${removing.username} cerrada y anonimizada. Sus partidas se conservan como «Cuenta eliminada».`);setRemoving(null);reload();}}/>}
-    {editing&&<UserProfileDialog key={editing} id={editing} onClose={()=>setEditing(null)} onSaved={()=>{toast('Datos de la cuenta actualizados en CTP.');reload();}}/>}
+    {editing&&<UserProfileDialog key={editing} id={editing} onClose={()=>setEditing(null)} onSaved={()=>{toast('Datos de la cuenta actualizados en CTP.');reload();}} onAvatarChanged={reload}/>}
     {rosterClub&&<TeamRosterDialog key={rosterClub.id} club={rosterClub} onClose={()=>setRosterClub(null)} onChanged={reload}/>}
   </div>;
 }

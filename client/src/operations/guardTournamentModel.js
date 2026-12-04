@@ -12,9 +12,9 @@ export function guardTournamentView(state, receivedAt, now, failed = false) {
   && now >= receivedAt && now - receivedAt < GUARD_TOURNAMENT_SIGNAL_MS
   && age(state.observed_at, now) < GUARD_TOURNAMENT_SIGNAL_MS;
  const players = (state?.players ?? []).map(player => {
-  const current = fresh && (player.state === 'console_verified' || age(player.last_seen_at, now) < GUARD_TOURNAMENT_SIGNAL_MS);
+  const current = fresh && (['console_verified', 'staff_cleared'].includes(player.state) || age(player.last_seen_at, now) < GUARD_TOURNAMENT_SIGNAL_MS);
   const displayState = !fresh ? 'unknown' : player.state === 'ready' && !current ? 'signal_lost' : player.state;
-  return { ...player, displayState, ready: current && ['ready', 'console_verified'].includes(player.state) };
+  return { ...player, displayState, ready: current && ['ready', 'console_verified', 'staff_cleared'].includes(player.state) };
  });
  const ready = players.filter(player => player.ready).length;
  return { fresh, players, ready, waiting: players.length - ready,
@@ -38,7 +38,7 @@ export function guardTournamentReport(player, fresh, now) {
   connections:readable(observation?.network_metadata)?observation.connection_count:null,networkCoverage:observation?.network_metadata??'unknown',
   files:readable(security?.process_file_identity)?security.files_checked:null,fileCoverage:security?.process_file_identity??'unknown',
   ruleMatches:observation?.rule_matches===null||observation?.rule_matches===undefined||security?.rule_matches===null||security?.rule_matches===undefined?null:observation.rule_matches+security.rule_matches,
-  integrity:security?.release_integrity??'unknown'};
+  integrity:security?.release_integrity??'unknown',game:security?.game_verification??'unknown',virtual:security?.virtual_input??'unknown'};
 }
 
 /** Read loop has no player fan-out, no history polling and no hidden requests.

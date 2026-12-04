@@ -27,6 +27,8 @@ const commands={
   'guard.configure':'Requisitos Guard del torneo',
   'guard.exempt':'Verificación de consola',
   'guard.start':'Autorización de inicio',
+  'guard.pc_platform':'Política PC de Guard del torneo',
+  'guard.staff_pass':'Pase del staff en Guard',
   'incident.resolve':'Resolución de incidencia',
   'incident.reply':'Respuesta al expediente',
   'stats.review':'Revisión de estadísticas',

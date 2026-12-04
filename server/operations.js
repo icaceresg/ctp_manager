@@ -232,7 +232,7 @@ function rejectionReceiptMatches(receipt, command) {
 export function cancelCommand(user,commandId,input) {
   return tx(()=>{
     const command=getCommand(commandId);
-    const section={'incident.status':'arbitraje','match.reply':'arbitraje','match.resolve':'arbitraje','match.revert':'arbitraje','veto.prepare':'arbitraje','veto.reset':'arbitraje','veto.start':'arbitraje','veto.staff_gate':'arbitraje','guard.configure':'arbitraje','guard.exempt':'arbitraje','guard.start':'arbitraje','incident.resolve':'arbitraje','incident.reply':'arbitraje','stats.review':'arbitraje','stats.correct':'arbitraje','club.verify':'clubes','discord.retry':'comunicaciones','sanction.create':'arbitraje','sanction.appeal':'arbitraje','sanction.review':'arbitraje','sanction.revoke':'arbitraje'}[command.type];
+    const section={'incident.status':'arbitraje','match.reply':'arbitraje','match.resolve':'arbitraje','match.revert':'arbitraje','veto.prepare':'arbitraje','veto.reset':'arbitraje','veto.start':'arbitraje','veto.staff_gate':'arbitraje','guard.configure':'arbitraje','guard.exempt':'arbitraje','guard.start':'arbitraje','guard.pc_platform':'arbitraje','guard.staff_pass':'arbitraje','incident.resolve':'arbitraje','incident.reply':'arbitraje','stats.review':'arbitraje','stats.correct':'arbitraje','club.verify':'clubes','discord.retry':'comunicaciones','sanction.create':'arbitraje','sanction.appeal':'arbitraje','sanction.review':'arbitraje','sanction.revoke':'arbitraje'}[command.type];
     requireSection(user,command.type===PRO_VIEW_ACTION?'realizacion':section||'operaciones');
     if(!user.is_admin&&command.actor_id!==user.id)throw new HttpError(403,'Solo el autor o un administrador puede descartar esta solicitud.');
     if(!Number.isInteger(input.expected_updated_at)||input.expected_updated_at!==command.updated_at)throw new HttpError(409,'La solicitud ha cambiado. Recarga antes de descartarla.');
@@ -524,13 +524,16 @@ export function prepareGuardCommand(user,input,state) {
  requireSection(user,'arbitraje');
  const payload=guardPayload(input.type,input.payload);
  if(!getIntegrationStatus().supported_actions?.includes(input.type))throw new HttpError(422,'CTP todavía no admite esta acción Guard.');
- const configure=input.type==='guard.configure';
+ const configure=['guard.configure','guard.pc_platform'].includes(input.type);
  const key=configure?state.tournament_id:state.match_id;
  if(input.target_id!==key)throw new HttpError(400,'El destino no pertenece al partido.');
  version(input.expected_version,configure?state.tournament_version:state.match_version);
- if(!configure&&(!state.enabled||state.started_at))throw new HttpError(409,'El partido no admite cambios de Guard.');
+ // A staff pass can still unblock picks/bans after the staff start; other match commands cannot.
+ if(!configure&&(!state.enabled||state.started_at&&input.type!=='guard.staff_pass'))throw new HttpError(409,'El partido no admite cambios de Guard.');
+ if(input.type==='guard.pc_platform'&&!state.policy_edit_allowed)throw new HttpError(409,'Hay partidos de este torneo en curso; la política PC no puede cambiar ahora.');
+ if(input.type==='guard.staff_pass'&&!state.require_pc_platform)throw new HttpError(409,'El pase del staff solo existe con la política PC activa.');
  if(input.type==='guard.start'&&!state.ready)throw new HttpError(409,'Faltan jugadores por conectar o verificar.');
- if(input.type==='guard.exempt'&&!state.players.some(p=>p.user_id===payload.user_id))throw new HttpError(400,'El jugador no pertenece a esta alineación.');
+ if(['guard.exempt','guard.staff_pass'].includes(input.type)&&!state.players.some(p=>p.user_id===payload.user_id))throw new HttpError(400,'El jugador no pertenece a esta alineación.');
  return tx(()=>{
   const kind=configure?'guard_tournament':'guard_match',item=record(kind,key);
   const command=queue(input.type,kind,item,payload,user);

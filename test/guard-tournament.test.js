@@ -95,7 +95,7 @@ test('Guard tournament: unchanged reads write zero SQLite rows, keep CAS and omi
 
 test('Guard tournament: six catalogues have matching semantic keys, placeholders and clear text',()=>{
  const locales=['es','en','it','fr','pt','de'].map(locale=>JSON.parse(fs.readFileSync(new URL(`../client/src/i18n/locales/${locale}.json`,import.meta.url),'utf8')));
- const keys=Object.keys(locales[0]).filter(key=>key.startsWith('manager.guardTournament.'));assert.equal(keys.length,115);
+ const keys=Object.keys(locales[0]).filter(key=>key.startsWith('manager.guardTournament.'));assert.equal(keys.length,168);
  for(const locale of locales){assert.deepEqual(Object.keys(locale).filter(key=>key.startsWith('manager.guardTournament.')).sort(),[...keys].sort());for(const key of keys){assert.equal(typeof locale[key],'string');assert.doesNotMatch(locale[key],/\uFFFD|Ã.|Â./);assert.deepEqual(locale[key].match(/\{\w+\}/g)??[],locales[0][key].match(/\{\w+\}/g)??[]);}}
  const source=fs.readFileSync(new URL('../client/src/operations/GuardPanel.jsx',import.meta.url),'utf8');
  assert.doesNotMatch(source,/pending\.last_error|event\.detail|setInterval.*loadHistory|setInterval.*api\.get/);
@@ -115,10 +115,88 @@ test('Guard tournament: formal PC reports preserve unknowns, expire at source ti
  state.players[0].observation.process_count=513;state.players[0].security_observation.files_checked=-1;
  const unknown=guardState(state,matchId);assert.equal(unknown.ready,true);assert.equal(unknown.players[0].observation.process_count,null);assert.equal(unknown.players[0].security_observation.files_checked,null);
 });
+test('Guard tournament: game identity reaches staff only as a bounded label and raises a review, never on coverage states',()=>{
+ const base=()=>{const state=fixture();Object.assign(state.players[0],{monitoring_current:true,review_required:false,
+  observation:{process_inventory:'available',network_metadata:'available',integrity:'self_reported',process_count:52,connection_count:3,rule_matches:0},
+  security_observation:{release_integrity:'verified',process_file_identity:'available',files_checked:4,rule_matches:0,game_revision:'guard-game-v1-20261119'}});return state;};
+ for(const value of ['other_binary','other_publisher','unsigned','untrusted']){
+  const state=base();state.players[0].security_observation.game_verification=value;const player=guardState(state,matchId).players[0];
+  assert.equal(player.security_observation.game_verification,value);assert.equal(player.review_required,true,value);
+  const report=guardTournamentReport(player,true,now);assert.equal(report.review,true);assert.equal(report.game,value);
+ }
+ for(const value of ['verified','pending','not_running','unavailable']){
+  const state=base();state.players[0].security_observation.game_verification=value;const player=guardState(state,matchId).players[0];
+  assert.equal(player.review_required,false,value);assert.equal(guardTournamentReport(player,true,now).game,value);
+ }
+ for(const value of [undefined,'authentic','C:\\PRIVATE\\cod.exe',true]){
+  const state=base();state.players[0].security_observation.game_verification=value;state.players[0].security_observation.game_path='PRIVATE_PATH';
+  const result=guardState(state,matchId);assert.equal(result.players[0].security_observation.game_verification,'unknown');
+  assert.equal(result.players[0].review_required,false);assert.doesNotMatch(JSON.stringify(result),/PRIVATE|game_revision|game_path/);
+ }
+ const unknown=base();unknown.players[0].review_required=null;unknown.players[0].security_observation.game_verification='unsigned';
+ assert.equal(guardState(unknown,matchId).players[0].review_required,true,'a game warning is not hidden by an unknown server flag');
+});
 
 test('Guard tournament: PRE Manager cannot point its signed operations bridge at PROD or a lookalike URL',async()=>{
  const {integrationConfig}=await import('../server/integration.js');
  const env={PUBLIC_ORIGIN:'https://pre.manager.playctp.com',CTP_OPERATIONS_URL:'https://pre.playctp.com/functions/v1/manager-operations',CTP_OPERATIONS_TOKEN:'synthetic-token-independent-01234567890123456789',CTP_SIGNING_SECRET:'synthetic-hmac-different-01234567890123456789'};
  assert.equal(integrationConfig(env).configured,true);
  for(const destination of ['https://playctp.com/functions/v1/manager-operations','https://pre.playctp.com.evil.example/functions/v1/manager-operations','https://pre.playctp.com/functions/v1/ctp-guard','http://localhost:58080/functions/v1/manager-operations','https://pre.playctp.com/functions/v1/manager-operations/'])assert.throws(()=>integrationConfig({...env,CTP_OPERATIONS_URL:destination}));
+});
+
+test('Guard tournament: Cup PC policy states are accepted and a staff pass admits only that player',()=>{
+ const raw=fixture();raw.require_pc_platform=true;raw.policy_edit_allowed=false;raw.ready=false;
+ raw.players[0].state='checks_required';raw.players[1].state='staff_cleared';raw.players[1].blocked_state='signal_lost';raw.players[1].staff_pass=true;raw.players[1].last_seen_at=null;
+ const state=guardState(raw,matchId);
+ assert.equal(state.require_pc_platform,true);assert.equal(state.ready,false);
+ assert.equal(state.players[1].blocked_state,'signal_lost');assert.equal(state.players[1].staff_pass,true);assert.equal(state.players[0].blocked_state,null);
+ const view=guardTournamentView(state,now,now);
+ assert.equal(view.players[1].ready,true);assert.equal(view.players[0].ready,false);assert.equal(view.canStart,false);
+ const cleared=fixture();cleared.require_pc_platform=true;cleared.players[0].state='staff_cleared';cleared.players[0].blocked_state='platform_review_required';cleared.players[0].last_seen_at=null;
+ assert.equal(guardTournamentView(guardState(cleared,matchId),now,now).canStart,true);
+ const forged=fixture();forged.players[0].state='admin_override';assert.throws(()=>guardState(forged,matchId),{status:502});
+ const hidden=fixture();hidden.players[0].state='staff_cleared';hidden.players[0].blocked_state='<script>';assert.equal(guardState(hidden,matchId).players[0].blocked_state,null);
+});
+
+test('Guard tournament: staff pass and PC policy commands keep target, version and phase checks',()=>{
+ const userId=Number(db.prepare("INSERT INTO users(username,name,password_hash,is_admin,created_at) VALUES('guard-pass-admin','Synthetic admin','unused',1,?)").run(now).lastInsertRowid);
+ const user={id:userId,is_admin:true,sections:['arbitraje']};
+ operations.setIntegrationStatus({supported_actions:['guard.configure','guard.exempt','guard.start','guard.pc_platform','guard.staff_pass']});
+ const base={...fixture(),match_version:7,tournament_version:3,require_pc_platform:true,policy_edit_allowed:true,started_at:at};
+ operations.rememberGuardState(base);
+ const player=base.players[2].user_id,reason='Guard cayó durante el veto, comprobado en llamada';
+ const pass=operations.prepareGuardCommand(user,{type:'guard.staff_pass',target_id:matchId,expected_version:7,payload:{user_id:player,approve:true,reason}},base).command;
+ assert.equal(pass.type,'guard.staff_pass');
+ db.prepare("UPDATE operation_commands SET status='acknowledged' WHERE id=?").run(pass.id);db.prepare("UPDATE operation_records SET data=json_set(data,'$.pending_command_id',NULL) WHERE kind='guard_match'").run();
+ assert.throws(()=>operations.prepareGuardCommand(user,{type:'guard.staff_pass',target_id:matchId,expected_version:7,payload:{user_id:'79000000-0000-4000-8000-000000000999',approve:true,reason}},base),{status:400});
+ assert.throws(()=>operations.prepareGuardCommand(user,{type:'guard.staff_pass',target_id:matchId,expected_version:7,payload:{user_id:player,approve:true,reason:'corto'}},base),{status:400});
+ assert.throws(()=>operations.prepareGuardCommand(user,{type:'guard.staff_pass',target_id:matchId,expected_version:7,payload:{user_id:player,approve:true,reason}},{...base,require_pc_platform:false}),{status:409});
+ assert.throws(()=>operations.prepareGuardCommand(user,{type:'guard.exempt',target_id:matchId,expected_version:7,payload:{user_id:player,approve:true,reason}},base),{status:409});
+ assert.throws(()=>operations.prepareGuardCommand(user,{type:'guard.pc_platform',target_id:matchId,expected_version:3,payload:{required:true,reason}},base),{status:400});
+ assert.throws(()=>operations.prepareGuardCommand(user,{type:'guard.pc_platform',target_id:tournamentId,expected_version:3,payload:{required:true,reason}},{...base,policy_edit_allowed:false}),{status:409});
+ const policy=operations.prepareGuardCommand(user,{type:'guard.pc_platform',target_id:tournamentId,expected_version:3,payload:{required:false,reason}},base).command;
+ assert.equal(policy.type,'guard.pc_platform');
+});
+
+test('Guard tournament: virtual or hidden controller input reaches staff as a bounded label and raises a review',()=>{
+ const base=()=>{const state=fixture();Object.assign(state.players[0],{monitoring_current:true,review_required:false,
+  observation:{process_inventory:'available',network_metadata:'available',integrity:'self_reported',process_count:52,connection_count:3,rule_matches:0},
+  security_observation:{release_integrity:'verified',process_file_identity:'available',files_checked:4,rule_matches:0,input_revision:'guard-input-v1-20261120',
+   hardware_rule_ids:[],hardware_fingerprint:'PRIVATE_HW'}});return state;};
+ for(const value of ['running','hiding']){
+  const state=base();state.players[0].security_observation.input_virtual=value;const player=guardState(state,matchId).players[0];
+  assert.equal(player.security_observation.virtual_input,value);assert.equal(player.review_required,true,value);
+  const report=guardTournamentReport(player,true,now);assert.equal(report.virtual,value);assert.equal(report.review,true);
+ }
+ for(const value of ['none','installed','unavailable']){
+  const state=base();state.players[0].security_observation.input_virtual=value;const player=guardState(state,matchId).players[0];
+  assert.equal(player.security_observation.virtual_input,value);assert.equal(player.review_required,false,value);
+ }
+ const selected=base();Object.assign(selected.players[0].security_observation,{input_virtual:'none',hardware_rule_ids:['controller:declared-virtual-input']});
+ const chosen=guardState(selected,matchId).players[0];assert.equal(chosen.security_observation.virtual_input,'selected');assert.equal(chosen.review_required,true);
+ for(const value of [undefined,'ViGEmBus',true]){
+  const state=base();state.players[0].security_observation.input_virtual=value;state.players[0].security_observation.input_services='PRIVATE_SERVICES';
+  const result=guardState(state,matchId);assert.equal(result.players[0].security_observation.virtual_input,'unknown');assert.equal(result.players[0].review_required,false);
+  assert.doesNotMatch(JSON.stringify(result),/PRIVATE|input_revision|input_services|hardware_rule_ids|declared-virtual/);
+ }
 });

@@ -21,6 +21,7 @@ import { ResourcesPage } from './pages/ResourcesPage.jsx';
 import { AccountPage } from './pages/AccountPage.jsx';
 import { UsersPage } from './pages/UsersPage.jsx';
 import { AvailabilityPage } from './pages/AvailabilityPage.jsx';
+import { LiveInterviewPage } from './pages/LiveInterviewPage.jsx';
 import { BoardPage } from './pages/BoardPage.jsx';
 import RetrospectivesPage from './pages/RetrospectivesPage.jsx';
 import { OperationsPage } from './operations/OperationsPage.jsx';
@@ -138,6 +139,7 @@ function App() {
           <Route path="administration/metrics" element={me.is_admin === true && metricsAllowedHost(window.location.hostname) ? <MetricsPage /> : <Navigate to={home} replace />} />
           <Route path="jugadores" element={canManageRanked(me)?<PlayerWorkspacePage/>:<Navigate to={home} replace/>}/>
           <Route path="jugadores/:userId" element={canManageRanked(me)?<PlayerWorkspacePage/>:<Navigate to={home} replace/>}/>
+          <Route path="directo/entrevista" element={canManageRanked(me) ? <LiveInterviewPage /> : <Navigate to={home} replace />} />
           <Route path="ranked/monitor" element={canManageRanked(me) ? <RankedMonitorPage /> : <Navigate to={home} replace />} />
           <Route path="ranked/estadisticas" element={canManageRanked(me) ? <RankedStatisticsPage /> : <Navigate to={home} replace />} />
           <Route path="ranked/temporadas" element={me.is_admin ? <RankedSeasonsPage /> : <Navigate to={home} replace />} />

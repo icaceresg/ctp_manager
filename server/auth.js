@@ -294,6 +294,28 @@ async function validateCtpSession(token, user) {
   }
 }
 
+/** Entrevista del directo: llama a CTP con la sesión del propio staff (la base decide si es admin o árbitro). */
+const interviewMessages = { 403: 'Solo admins y árbitros de CTP pueden elegir a los invitados.', 409: 'Ese partido ya no está en directo. Recarga.',
+  400: 'Ese jugador no juega en ese equipo.', 501: 'La web de CTP aún no tiene esta función.', 503: 'No se puede hablar con CTP. Vuelve a intentarlo.' };
+export async function ctpLiveInterview(req, action, body) {
+  if (!CTP_AUTH_ENABLED) throw new HttpError(501, interviewMessages[501]);
+  const token = readSessionToken(req), user = req.user && db.prepare("SELECT u.ctp_user_id, s.ctp_tokens FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.auth_mode='ctp' AND s.expires_at>?").get(token, Date.now());
+  if (!token || !user?.ctp_tokens) throw new HttpError(403, interviewMessages[403]);
+  try {
+    let tokens = decryptTokens(AUTH_CONFIG.key, user.ctp_tokens, `manager:${token}:${user.ctp_user_id}`);
+    if (tokens.subject !== user.ctp_user_id) throw new HttpError(401, 'Necesitas iniciar sesión.');
+    if (tokens.expiresAt <= Date.now() + 30000) {
+      tokens = await ctp.refresh(tokens);
+      db.prepare("UPDATE sessions SET ctp_tokens=? WHERE token=? AND auth_mode='ctp'").run(encryptTokens(AUTH_CONFIG.key, tokens, `manager:${token}:${user.ctp_user_id}`), token);
+    }
+    return await ctp.liveInterview(tokens, action, body);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    if (error instanceof CtpAuthError) throw new HttpError(interviewMessages[error.status] ? error.status : 503, interviewMessages[error.status] || interviewMessages[503]);
+    throw new HttpError(503, interviewMessages[503]);
+  }
+}
+
 export function requireAdmin(req, res, next) {
   if (req.user?.is_admin) return next();
   res.status(403).json({ error: 'Solo un administrador puede hacer esto.' });

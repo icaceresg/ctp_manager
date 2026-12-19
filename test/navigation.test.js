@@ -61,11 +61,12 @@ test('private metrics are discoverable once for administrators on PRE and PROD o
 
 test('Ranked supervision adds Ranked and player workspaces without granting admin tools', () => {
   const items = managerNavigation(() => false, false, false, true);
-  assert.deepEqual(items.map(item => item.id), ['ranked-monitor','ranked-stats','jugadores']);
+  assert.deepEqual(items.map(item => item.id), ['ranked-monitor','ranked-stats','entrevista','jugadores']);
   assert.equal(items[0].to, '/ranked/monitor');
   assert.equal(items[1].to, '/ranked/estadisticas');
   assert.equal(items[1].title, 'Estadísticas Ranked');
-  assert.equal(items[2].to, '/jugadores');
+  assert.equal(items[2].to, '/directo/entrevista');
+  assert.equal(items[3].to, '/jugadores');
   assert.deepEqual(navigationSearch(items, 'marcas audiencia').map(item => item.id), ['ranked-stats']);
   assert.equal(items.some(item => ['publicacion','administracion','usuarios','crm','integracion','metrics'].includes(item.id)),false);
 });

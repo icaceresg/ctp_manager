@@ -163,5 +163,26 @@ export function createCtpAuthClient(config, fetchImpl = fetch) {
     async identity(session) {
       return validateIdentity(await request('/rest/v1/rpc/manager_link_own_identity', {}, session.accessToken), session.subject);
     },
+    // Entrevista del directo (SQL 482): la base solo deja a admins y árbitros; se llama con la sesión CTP del propio staff.
+    async liveInterview(session, action, body = {}) {
+      if (!['live_interview_board', 'live_interview_pick'].includes(action)) fail(400, 'invalid_action');
+      let response;
+      try {
+        response = await fetchImpl(config.origin + '/rest/v1/rpc/' + action, {
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+          headers: { apikey: config.anon, 'Content-Type': 'application/json', Authorization: `Bearer ${session.accessToken}` },
+          body: JSON.stringify(body),
+        });
+      } catch { fail(503, 'ctp_unavailable'); }
+      let data = null;
+      try { data = await readJson(response); } catch { /* bounded error below */ }
+      if (response.ok) return data;
+      const message = typeof data?.message === 'string' ? data.message : '';
+      if (response.status === 401 || response.status === 403 || message === 'interview.staff') fail(403, 'staff_only');
+      if (message === 'interview.notLive') fail(409, 'not_live');
+      if (message === 'interview.notInSide') fail(400, 'not_in_side');
+      if (response.status === 404) fail(501, 'not_installed');
+      fail(503, 'ctp_unavailable');
+    },
   };
 }

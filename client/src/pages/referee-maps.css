@@ -1,0 +1,43 @@
+/* Resultados por mapa: pensado primero para el móvil del árbitro. */
+.referee-maps{gap:18px}
+.referee-maps .btn{min-height:44px;height:auto}
+.referee-maps .btn.icon{width:44px;flex:none}
+.referee-maps__search{width:100%;max-width:420px;height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);font-size:16px}
+.referee-maps__stage{display:grid;gap:10px}
+.referee-maps__stage h2,.referee-maps__stage summary{font-family:var(--font-display);font-size:19px;text-transform:uppercase;letter-spacing:.03em}
+.referee-maps__stage summary{padding:10px 0;cursor:pointer;color:var(--muted)}
+.referee-maps__stage h2 span,.referee-maps__stage summary span{margin-left:4px;color:var(--muted);font-size:15px}
+.referee-maps__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));align-items:start;gap:14px}
+.referee-maps__match{display:grid;gap:12px;padding:14px;min-width:0}
+.referee-maps__match header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.referee-maps__match small{display:block;color:var(--muted);font-size:12px;line-height:1.4}
+.referee-maps__air{display:inline-flex;align-items:center;gap:5px;flex:none;color:var(--danger);font-size:12px;font-weight:700}
+.referee-maps__series{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
+.referee-maps__series strong{font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.referee-maps__series strong:last-child{text-align:right}
+.referee-maps__series span{font-family:var(--font-display);font-size:30px;line-height:1;color:var(--muted);white-space:nowrap}
+.referee-maps .is-ahead{color:var(--accent-text)}
+.referee-maps__done{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.referee-maps__done>li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:4px 4px 4px 12px;min-height:52px;border:1px solid var(--border);border-radius:var(--radius-sm)}
+.referee-maps__done>li.is-editing{display:block;padding:0;border:0}
+.referee-maps__done strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.referee-maps__points{font-family:var(--font-mono);font-size:15px;color:var(--muted);white-space:nowrap}
+.referee-maps__form{display:grid;gap:10px;padding:12px;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--accent-soft)}
+.referee-maps__slot{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px}
+.referee-maps__slot strong{font-size:16px}
+.referee-maps__pick span,.referee-maps__inputs span{display:block;margin-bottom:5px;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.referee-maps__pick select,.referee-maps__inputs input{width:100%;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--bg)}
+.referee-maps__pick select{height:46px;padding:0 10px;font-size:16px}
+.referee-maps__inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.referee-maps__inputs label{min-width:0}
+.referee-maps__inputs input{height:58px;text-align:center;font-family:var(--font-mono);font-size:26px;font-weight:700}
+.referee-maps__send{display:flex;gap:8px}
+.referee-maps__send .primary{flex:1;min-height:48px;font-size:15px}
+.referee-maps__hint,.referee-maps__why{font-size:13px;color:var(--muted)}
+.referee-maps__ok{font-size:13px;color:var(--success)}
+.referee-maps__alert{font-size:13px;color:var(--danger)}
+.referee-maps__official{display:grid;gap:10px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;color:var(--muted)}
+.referee-maps__official .btn{min-height:48px;font-size:15px;white-space:normal}
+.referee-maps__undo{justify-self:start}
+.referee-maps__remove{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
+.referee-maps__remove span{flex:1}

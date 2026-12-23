@@ -184,5 +184,27 @@ export function createCtpAuthClient(config, fetchImpl = fetch) {
       if (response.status === 404) fail(501, 'not_installed');
       fail(503, 'ctp_unavailable');
     },
+    // Resultados mapa a mapa (SQL 484): igual, con la sesión del propio árbitro. El código del error dice qué ha fallado.
+    async refereeMaps(session, action, body = {}) {
+      if (!['referee_map_results_board', 'referee_map_result_save'].includes(action)) fail(400, 'invalid_action');
+      let response;
+      try {
+        response = await fetchImpl(config.origin + '/rest/v1/rpc/' + action, {
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+          headers: { apikey: config.anon, 'Content-Type': 'application/json', Authorization: `Bearer ${session.accessToken}` },
+          body: JSON.stringify(body),
+        });
+      } catch { fail(503, 'ctp_unavailable'); }
+      let data = null;
+      try { data = await readJson(response); } catch { /* bounded error below */ }
+      if (response.ok && Array.isArray(data?.matches)) return data;
+      const message = typeof data?.message === 'string' ? data.message : '';
+      if (['maps.changed', 'maps.official', 'maps.notOpen', 'maps.decided', 'maps.order'].includes(message)) fail(409, message);
+      if (['maps.score', 'maps.map'].includes(message)) fail(400, message);
+      if (message === 'maps.ownMatch') fail(403, message);
+      if (response.status === 401 || response.status === 403 || message === 'maps.staff') fail(403, 'maps.staff');
+      if (response.status === 404) fail(501, 'not_installed');
+      fail(503, 'ctp_unavailable');
+    },
   };
 }

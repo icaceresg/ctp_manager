@@ -20,6 +20,7 @@ import { obsRouter } from './routes/obs.js';
 import { administrationRouter } from './routes/administration.js';
 import { retrospectivesRouter } from './routes/retrospectives.js';
 import { liveInterviewRouter } from './routes/live-interview.js';
+import { refereeMapsRouter } from './routes/referee-maps.js';
 import { backgroundJobsEnabled, createHttpDrain, startBackgroundJobs } from './process-lifecycle.js';
 
 const app = express();
@@ -61,7 +62,7 @@ app.use('/api/administration/web-publication/upload', express.json({limit:'3mb'}
 app.use('/api/administration/users/:id/avatar', express.json({limit:'3mb'}));
 app.use('/api/administration/crm', express.json({limit:'2mb'}));
 app.use(express.json({ limit: '1mb' }));
-app.use('/api', authRouter, ruletaRouter, administrationRouter, obsRouter, integrationRouter, operationsRouter, liveInterviewRouter, retrospectivesRouter, adminRouter, boardRouter, apiRouter);
+app.use('/api', authRouter, ruletaRouter, administrationRouter, obsRouter, integrationRouter, operationsRouter, liveInterviewRouter, refereeMapsRouter, retrospectivesRouter, adminRouter, boardRouter, apiRouter);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Ruta no encontrada.' }));
 
 // Interfaz web ya compilada (npm run build).

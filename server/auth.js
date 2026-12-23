@@ -297,10 +297,23 @@ async function validateCtpSession(token, user) {
 /** Entrevista del directo: llama a CTP con la sesión del propio staff (la base decide si es admin o árbitro). */
 const interviewMessages = { 403: 'Solo admins y árbitros de CTP pueden elegir a los invitados.', 409: 'Ese partido ya no está en directo. Recarga.',
   400: 'Ese jugador no juega en ese equipo.', 501: 'La web de CTP aún no tiene esta función.', 503: 'No se puede hablar con CTP. Vuelve a intentarlo.' };
-export async function ctpLiveInterview(req, action, body) {
-  if (!CTP_AUTH_ENABLED) throw new HttpError(501, interviewMessages[501]);
+export const ctpLiveInterview = (req, action, body) => withCtpSession(req, interviewMessages, tokens => ctp.liveInterview(tokens, action, body));
+
+/** Resultados mapa a mapa: también con la sesión del propio staff. */
+const refereeMapsMessages = {
+  'maps.staff': 'Solo admins y árbitros de CTP pueden apuntar mapas.', 'maps.ownMatch': 'Juegas en este partido: tiene que apuntarlo otro árbitro.',
+  'maps.changed': 'Otro árbitro acaba de cambiar este partido. Mira cómo ha quedado y vuelve a apuntarlo.',
+  'maps.official': 'Este partido ya tiene resultado oficial.', 'maps.notOpen': 'Este partido ya no está abierto.',
+  'maps.decided': 'La serie ya está decidida: no caben más mapas.', 'maps.order': 'Los mapas se apuntan en orden, y solo se puede borrar el último.',
+  'maps.score': 'Esos puntos no son posibles en este modo.', 'maps.map': 'Ese mapa no se juega en este modo.',
+  403: 'Solo admins y árbitros de CTP pueden apuntar mapas.', 501: 'La web de CTP aún no tiene esta función.', 503: 'No se puede hablar con CTP. Vuelve a intentarlo.' };
+export const ctpRefereeMaps = (req, action, body) => withCtpSession(req, refereeMapsMessages, tokens => ctp.refereeMaps(tokens, action, body));
+
+/** Llama a CTP con la sesión del staff que hace la petición, renovándola si caduca. `messages` va por código o por estado. */
+async function withCtpSession(req, messages, call) {
+  if (!CTP_AUTH_ENABLED) throw new HttpError(501, messages[501]);
   const token = readSessionToken(req), user = req.user && db.prepare("SELECT u.ctp_user_id, s.ctp_tokens FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.auth_mode='ctp' AND s.expires_at>?").get(token, Date.now());
-  if (!token || !user?.ctp_tokens) throw new HttpError(403, interviewMessages[403]);
+  if (!token || !user?.ctp_tokens) throw new HttpError(403, messages[403]);
   try {
     let tokens = decryptTokens(AUTH_CONFIG.key, user.ctp_tokens, `manager:${token}:${user.ctp_user_id}`);
     if (tokens.subject !== user.ctp_user_id) throw new HttpError(401, 'Necesitas iniciar sesión.');
@@ -308,11 +321,11 @@ export async function ctpLiveInterview(req, action, body) {
       tokens = await ctp.refresh(tokens);
       db.prepare("UPDATE sessions SET ctp_tokens=? WHERE token=? AND auth_mode='ctp'").run(encryptTokens(AUTH_CONFIG.key, tokens, `manager:${token}:${user.ctp_user_id}`), token);
     }
-    return await ctp.liveInterview(tokens, action, body);
+    return await call(tokens);
   } catch (error) {
     if (error instanceof HttpError) throw error;
-    if (error instanceof CtpAuthError) throw new HttpError(interviewMessages[error.status] ? error.status : 503, interviewMessages[error.status] || interviewMessages[503]);
-    throw new HttpError(503, interviewMessages[503]);
+    const text = error instanceof CtpAuthError && (messages[error.message] || messages[error.status]);
+    throw new HttpError(text ? error.status : 503, text || messages[503]);
   }
 }
 

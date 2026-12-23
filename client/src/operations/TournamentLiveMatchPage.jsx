@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowUpRight, Clock3, Pencil, RefreshCw, ShieldAlert, Swords, Trophy, Undo2, Users } from 'lucide-react';
 import { api } from '../api.js';
 import { useApp } from '../context.jsx';
 import { getIntlLocale } from '../i18n/runtime.js';
 import { canEditVetoStep, currentStep, needsAttention, playoffRounds, scheduleLocked, stepChoices, stepSwapChoices, vetoActions, vetoBlocked, vetoSlots, vetoTooEarly } from './tournamentLiveModel.js';
 import { MatchScore, ReasonConfirm, StateBadge, clock, clockSeconds, entrantName, matchRoundLabel, statusLabel, t, tournamentLiveError, when } from './tournamentLiveUi.jsx';
+import { suggestedResult } from '../pages/refereeMapsModel.js';
 import { ResultForm, RevertForm, ScheduleForm } from './TournamentLiveMatchPanel.jsx';
 import TournamentMatchChat from './TournamentMatchChat.jsx';
 import { useLiveRead } from './useLiveRead.js';
@@ -235,6 +236,10 @@ function MatchCorrections({ match, matches, rounds, status, busy, act, loadConte
   const [open, setOpen] = useState(null);
   const [preparing, setPreparing] = useState(false);
   const alive = useRef(true);
+  // «Resultados por mapa» trae aquí con el resultado de la serie ya elegido; confirmarlo sigue siendo cosa del árbitro.
+  const [params, setParams] = useSearchParams();
+  const suggested = match && !match.winner_id ? suggestedResult(params.get('resultado'), match.best_of) : null;
+  const offered = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const select = async id => {
     if (busy || preparing) return;
@@ -243,13 +248,25 @@ function MatchCorrections({ match, matches, rounds, status, busy, act, loadConte
     const ready = await loadContext();
     if (alive.current) { setPreparing(false); if (ready) setOpen(id); }
   };
+  useEffect(() => {
+    if (!suggested || offered.current || busy) return;
+    offered.current = true;
+    void select('result');
+  });
   if (!match) return null;
   const actions = [
     ['result', Trophy, match.winner_id ? t('actions.result.rectify') : t('actions.result.title'), !match.entrant_a || !match.entrant_b ? t('actions.blocked.incomplete') : ''],
     ['schedule', Clock3, t('actions.schedule.title'), ['cancelado', 'finalizado'].includes(status) ? t('error.closed') : scheduleLocked(match) ? t('error.matchStarted') : ''],
     ['revert', Undo2, t('actions.revert.title'), !match.winner_id ? t('actions.blocked.unplayed') : ''],
   ];
-  const done = async body => { const problem = await act(body); if (!problem) setOpen(null); return problem; };
+  const done = async body => {
+    const problem = await act(body);
+    if (!problem) {
+      setOpen(null);
+      if (params.has('resultado')) setParams(current => { const next = new URLSearchParams(current); next.delete('resultado'); return next; }, { replace: true });
+    }
+    return problem;
+  };
   return <section className="op-card" aria-labelledby="op-live-corrections">
     <header className="op-section-title"><div><h2 id="op-live-corrections"><Trophy size={18} /> {p('corrections.title')}</h2><p>{p('corrections.help')}</p></div></header>
     {preparing && <p role="status" className="op-live-empty">{t('loading')}</p>}
@@ -260,7 +277,7 @@ function MatchCorrections({ match, matches, rounds, status, busy, act, loadConte
         </button>
         {open === id && <div className="op-live-action-body">
           {blocked ? <p className="op-live-why">{blocked}</p> : <>
-            {id === 'result' && <ResultForm match={match} matches={matches} rounds={rounds} busy={busy} act={done} />}
+            {id === 'result' && <ResultForm suggested={suggested} match={match} matches={matches} rounds={rounds} busy={busy} act={done} />}
             {id === 'schedule' && <ScheduleForm match={match} busy={busy} act={done} />}
             {id === 'revert' && <RevertForm match={match} matches={matches} rounds={rounds} busy={busy} act={done} />}
           </>}

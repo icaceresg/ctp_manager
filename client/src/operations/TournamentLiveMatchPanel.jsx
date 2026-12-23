@@ -98,10 +98,10 @@ function Consequences({ match, matches, rounds, winner }) {
   </ul>;
 }
 
-export function ResultForm({ match, matches, rounds, busy, act }) {
+export function ResultForm({ match, matches, rounds, busy, act, suggested }) {
   const options = validScores(match.best_of);
   const current = options.findIndex(([a, b]) => a === match.score_a && b === match.score_b);
-  const [choice, setChoice] = useState(match.winner_id ? -1 : current);
+  const [choice, setChoice] = useState(match.winner_id ? -1 : suggested ? options.findIndex(([a, b]) => a === suggested[0] && b === suggested[1]) : current);
   const score = options[choice];
   const winner = score ? (score[0] > score[1] ? match.entrant_a : match.entrant_b) : null;
   return <>
